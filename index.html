@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Научный навигатор Луганщины</title>
+<style>
+  :root{
+    --navy:#1F3A93; --blue:#3D5BA9; --light:#3B78E6;
+    --bg:#E8EBF6; --card:#FFFFFF; --text:#222; --muted:#5A6275;
+    --green:#2E7D4F; --red:#B23A3A; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.4}
+  header{background:var(--navy);color:#fff;padding:18px 16px 14px}
+  header h1{margin:0;font-size:22px}
+  header p{margin:4px 0 0;opacity:.85;font-size:15px}
+  nav{display:flex;gap:6px;background:var(--blue);padding:8px 12px;position:sticky;top:0;z-index:5}
+  nav button{flex:1;border:0;border-radius:8px;padding:10px 6px;font-size:15px;background:transparent;color:#fff;cursor:pointer}
+  nav button.active{background:#fff;color:var(--navy);font-weight:bold}
+  nav .count{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--light);color:#fff;font-size:13px;margin-left:4px}
+  main{max-width:900px;margin:0 auto;padding:14px}
+  section{display:none} section.active{display:block}
+
+  .filters{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+  .filters input[type=search]{width:100%;padding:11px 12px;font-size:16px;border:1px solid #C9CFE3;border-radius:8px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .row label{font-size:14px;color:var(--muted);width:100%;margin-top:4px}
+  select{flex:1;min-width:140px;padding:10px;font-size:15px;border:1px solid #C9CFE3;border-radius:8px;background:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:20px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .chip.on{background:var(--blue);color:#fff}
+  .found{color:var(--muted);font-size:14px;margin:4px 2px 10px}
+
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+  .card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .type{font-size:13px;font-weight:bold;text-transform:uppercase;color:var(--light)}
+  .days{font-size:13px;font-weight:bold;white-space:nowrap;padding:3px 8px;border-radius:6px;background:#EEF1FA;color:var(--navy)}
+  .days.soon{background:#FBEAEA;color:var(--red)}
+  .days.over{background:#EEE;color:#888}
+  .card h3{margin:6px 0 4px;font-size:18px;color:var(--navy)}
+  .meta{font-size:14px;color:var(--muted);margin-bottom:6px}
+  .card p{margin:6px 0 10px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .tag{font-size:13px;background:#EEF1FA;color:var(--navy);padding:3px 8px;border-radius:6px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{border:0;border-radius:8px;padding:10px 14px;font-size:15px;cursor:pointer}
+  .btn.main{background:var(--navy);color:#fff}
+  .btn.sec{background:#EEF1FA;color:var(--navy)}
+  .btn.sec.on{background:var(--green);color:#fff}
+  .empty{text-align:center;color:var(--muted);padding:30px 10px}
+
+  .step{display:flex;gap:12px;align-items:flex-start}
+  .num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center}
+  textarea,input.f{width:100%;padding:10px;font-size:15px;border:1px solid #C9CFE3;border-radius:8px;font-family:inherit;margin:4px 0 10px}
+  textarea{min-height:70px;resize:vertical}
+  .hint{background:#fff;border-radius:var(--radius);padding:12px 14px;margin-bottom:12px}
+  .hint b{color:var(--navy)}
+  .pending{font-size:13px;color:var(--red);font-weight:bold}
+
+  .quiz .q{margin-bottom:14px}
+  .quiz .opts{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .quiz .opts button{text-align:left;border:1px solid #C9CFE3;background:#fff;border-radius:8px;padding:10px;font-size:15px;cursor:pointer}
+  .quiz .opts button.right{background:#E3F2E8;border-color:var(--green)}
+  .quiz .opts button.wrong{background:#FBEAEA;border-color:var(--red)}
+
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}
+  .toast.show{opacity:1}
+  @media(min-width:700px){ header h1{font-size:26px} .list{display:grid;grid-template-columns:1fr 1fr;gap:10px} .list .card{margin:0} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Научный навигатор Луганщины</h1>
+  <p>Конкурсы, конференции и лаборатории для школьников и студентов</p>
+</header>
+
+<nav>
+  <button data-tab="catalog" class="active">Каталог</button>
+  <button data-tab="route">Мой маршрут <span class="count" id="routeCount">0</span></button>
+  <button data-tab="add">Предложить</button>
+  <button data-tab="quiz">Викторина</button>
+</nav>
+
+<main>
+  <!-- КАТАЛОГ -->
+  <section id="catalog" class="active">
+    <div class="filters">
+      <input type="search" id="q" placeholder="Поиск: степь, Даль, инженер...">
+      <div class="row">
+        <label>Кто ты</label>
+        <select id="grade">
+          <option value="">Любой класс</option>
+          <option value="5-6">5-6 класс</option>
+          <option value="7-9">7-9 класс</option>
+          <option value="10-11">10-11 класс</option>
+          <option value="stud">Студент</option>
+        </select>
+        <select id="term">
+          <option value="">Любой срок</option>
+          <option value="14">Подать за 2 недели</option>
+          <option value="30">Подать за месяц</option>
+          <option value="open">Только открытые</option>
+        </select>
+      </div>
+      <div class="chips" id="dirs"></div>
+      <div class="chips" id="types"></div>
+    </div>
+    <div class="found" id="found"></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- МАРШРУТ -->
+  <section id="route">
+    <div class="hint"><b>Мой маршрут</b> - выбери до трёх шагов в науку и заполни лист маршрута. Его можно показать учителю или наставнику.</div>
+    <div id="routeList"></div>
+    <button class="btn main" id="saveRoute" style="display:none">Скачать лист маршрута</button>
+  </section>
+
+  <!-- ПРЕДЛОЖИТЬ -->
+  <section id="add">
+    <div class="hint"><b>Знаешь конкурс или лабораторию?</b> Добавь запись. Учитель проверит факты, после этого она появится у всех.</div>
+    <div class="card">
+      <label>Название</label><input class="f" id="nTitle">
+      <label>Кто проводит</label><input class="f" id="nOrg">
+      <div class="row">
+        <select id="nType"></select>
+        <select id="nDir"></select>
+      </div>
+      <label style="display:block;margin-top:10px">Срок подачи</label><input class="f" id="nDate" type="date">
+      <label>Почему это полезно и где источник</label><textarea id="nDesc"></textarea>
+      <button class="btn main" id="nSend">Отправить на проверку</button>
+    </div>
+    <div id="myProposals"></div>
+  </section>
+
+  <!-- ВИКТОРИНА -->
+  <section id="quiz">
+    <div class="hint"><b>Проверь себя.</b> Пять вопросов о науке и учёных Луганщины.</div>
+    <div class="card quiz" id="quizBox"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== ДАННЫЕ: замените на реальные записи ===== */
+const TYPES = {contest:"Конкурс", conf:"Конференция", lab:"Лаборатория", club:"Кружок"};
+const DIRS  = {eco:"Экология степи", hist:"История и краеведение", eng:"Инженерия и производство", lang:"Язык и литература"};
+
+const DATA = [
+  {id:1, type:"contest", dir:"eco",  title:"Конкурс исследовательских работ «Степь рядом»", org:"Луганский природный заповедник", grades:["7-9","10-11"], date:"2026-12-15", format:"заочно",
+   desc:"Наблюдения за растениями и животными Провальской степи. Нужна работа до 10 страниц и фото.", link:"#"},
+  {id:2, type:"conf", dir:"hist", title:"Научная конференция школьников «Моя малая родина»", org:"Краеведческий музей", grades:["7-9","10-11"], date:"2027-01-20", format:"очно",
+   desc:"Доклады об истории городов и сёл Луганщины, семейных архивах и памятниках.", link:"#"},
+  {id:3, type:"lab", dir:"eng",  title:"День открытых дверей лаборатории металловедения", org:"Технический вуз региона", grades:["10-11","stud"], date:"2026-12-05", format:"очно",
+   desc:"Покажут, как исследуют металл и сплавы. Можно поговорить с научным руководителем о теме проекта.", link:"#"},
+  {id:4, type:"club", dir:"lang", title:"Кружок «Словарь Даля: живое слово»", org:"Дом-музей В. И. Даля", grades:["5-6","7-9"], date:"2027-02-01", format:"очно",
+   desc:"Собираем местные слова и пословицы, сравниваем со словарём Даля, готовим мини-проект.", link:"#"},
+  {id:5, type:"contest", dir:"eng", title:"Инженерный кейс «Шахта будущего»", org:"Совет молодых учёных", grades:["10-11","stud"], date:"2027-03-10", format:"онлайн",
+   desc:"Командный кейс: предложить решение для безопасности или экологии угледобычи.", link:"#"},
+  {id:6, type:"lab", dir:"eco", title:"Полевая практика: учёт степных растений", org:"Биологический факультет", grades:["stud"], date:"2027-04-15", format:"выезд",
+   desc:"Неделя в поле с научной группой. Опыт сбора данных и запись в научном отчёте.", link:"#"},
+  {id:7, type:"conf", dir:"lang", title:"Студенческие чтения «Язык и культура Донбасса»", org:"Педагогический вуз региона", grades:["stud"], date:"2027-02-25", format:"очно",
+   desc:"Секции по диалектам, фольклору и литературе края. Публикация тезисов в сборнике.", link:"#"},
+  {id:8, type:"club", dir:"eng", title:"Кружок робототехники «Копёр»", org:"Центр детского творчества", grades:["5-6","7-9"], date:"2026-12-20", format:"очно",
+   desc:"Собираем модели подъёмных механизмов и учимся программировать датчики.", link:"#"},
+  {id:9, type:"contest", dir:"hist", title:"Конкурс эссе «Молодая гвардия: память поколений»", org:"Музей «Молодая гвардия»", grades:["5-6","7-9","10-11"], date:"2026-12-10", format:"заочно",
+   desc:"Эссе о подвиге молодогвардейцев и о том, что значит эта история сегодня.", link:"#"},
+  {id:10, type:"lab", dir:"hist", title:"Архивная мастерская: работа с источником", org:"Государственный архив", grades:["10-11","stud"], date:"2027-01-30", format:"очно",
+   desc:"Учимся читать старые документы и проверять факты. Подойдёт для проекта по краеведению.", link:"#"}
+];
+
+const QUIZ = [
+  {q:"Кто составил «Толковый словарь живого великорусского языка»?", a:["В. И. Даль","М. В. Ломоносов","Д. И. Менделеев"], r:0},
+  {q:"В каком году основан Луганский литейный завод?", a:["1795","1882","1922"], r:0},
+  {q:"Что изображено в историческом гербе Луганска?", a:["Доменная печь и молоты","Подсолнух","Белый конь"], r:0},
+  {q:"Какое десятилетие объявлено в России в 2022-2031 годах?", a:["Десятилетие науки и технологий","Десятилетие детства","Десятилетие спорта"], r:0},
+  {q:"Где можно изучать степную природу региона?", a:["Провальская степь","Ленские столбы","Куршская коса"], r:0}
+];
+
+/* ===== ХРАНИЛИЩЕ ===== */
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let route = store.get("nav_route", []);        // [{id, note}]
+let proposals = store.get("nav_props", []);
+const state = {q:"", grade:"", term:"", dir:"", type:""};
+
+/* ===== ПОМОЩНИКИ ===== */
+const $ = s => document.querySelector(s);
+const today = new Date(); today.setHours(0,0,0,0);
+const daysLeft = d => Math.round((new Date(d) - today)/86400000);
+const fmtDate = d => new Date(d).toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
+const gradeName = g => ({"5-6":"5-6 кл.","7-9":"7-9 кл.","10-11":"10-11 кл.","stud":"студенты"}[g]);
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),2200); }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ===== ВКЛАДКИ ===== */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll("section").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active"); $("#"+b.dataset.tab).classList.add("active");
+  if(b.dataset.tab==="route") renderRoute();
+  window.scrollTo(0,0);
+});
+
+/* ===== ФИЛЬТРЫ ===== */
+function chips(box, map, key, allLabel){
+  const el=$(box); el.innerHTML="";
+  const all={"":allLabel, ...map};
+  Object.entries(all).forEach(([k,v])=>{
+    const c=document.createElement("button"); c.className="chip"+(state[key]===k?" on":""); c.textContent=v;
+    c.onclick=()=>{ state[key]=k; chips(box,map,key,allLabel); renderList(); };
+    el.appendChild(c);
+  });
+}
+$("#q").oninput=e=>{state.q=e.target.value.trim().toLowerCase(); renderList();};
+$("#grade").onchange=e=>{state.grade=e.target.value; renderList();};
+$("#term").onchange=e=>{state.term=e.target.value; renderList();};
+
+function filtered(){
+  return DATA.filter(x=>{
+    const left=daysLeft(x.date);
+    if(state.grade && !x.grades.includes(state.grade)) return false;
+    if(state.dir && x.dir!==state.dir) return false;
+    if(state.type && x.type!==state.type) return false;
+    if(state.term==="open" && left<0) return false;
+    if(state.term && state.term!=="open" && (left<0 || left>+state.term)) return false;
+    if(state.q && !(x.title+" "+x.org+" "+x.desc+" "+DIRS[x.dir]).toLowerCase().includes(state.q)) return false;
+    return true;
+  }).sort((a,b)=>new Date(a.date)-new Date(b.date));
+}
+
+/* ===== КАРТОЧКА ===== */
+function cardHTML(x){
+  const left=daysLeft(x.date);
+  const cls=left<0?"over":left<=14?"soon":"";
+  const lbl=left<0?"срок прошёл":left===0?"сегодня":`ещё ${left} дн.`;
+  const inRoute=route.some(r=>r.id===x.id);
+  return `<div class="card">
+    <div class="top"><span class="type">${TYPES[x.type]}</span><span class="days ${cls}">${lbl}</span></div>
+    <h3>${esc(x.title)}</h3>
+    <div class="meta">${esc(x.org)} · до ${fmtDate(x.date)} · ${x.format}</div>
+    <div class="tags"><span class="tag">${DIRS[x.dir]}</span>${x.grades.map(g=>`<span class="tag">${gradeName(g)}</span>`).join("")}</div>
+    <p>${esc(x.desc)}</p>
+    <div class="actions">
+      <button class="btn main" data-apply="${x.id}">Подать заявку</button>
+      <button class="btn sec ${inRoute?"on":""}" data-route="${x.id}">${inRoute?"В маршруте":"В маршрут"}</button>
+      <button class="btn sec" data-ics="${x.id}">Напомнить</button>
+    </div>
+  </div>`;
+}
+
+function renderList(){
+  const items=filtered();
+  $("#found").textContent=`Найдено: ${items.length}`;
+  $("#list").innerHTML=items.length?items.map(cardHTML).join(""):`<div class="empty">Ничего не нашлось. Попробуй убрать часть фильтров.</div>`;
+}
+
+/* ===== ДЕЙСТВИЯ ===== */
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.route){ toggleRoute(+t.dataset.route); }
+  if(t.dataset.ics){ downloadICS(DATA.find(x=>x.id==t.dataset.ics)); }
+  if(t.dataset.apply){
+    const x=DATA.find(i=>i.id==t.dataset.apply);
+    if(x.link && x.link!=="#") window.open(x.link,"_blank");
+    else toast("Ссылка на заявку появится, когда организатор её опубликует");
+  }
+  if(t.dataset.del){ route=route.filter(r=>r.id!=t.dataset.del); store.set("nav_route",route); updateCount(); renderRoute(); renderList(); }
+});
+
+function toggleRoute(id){
+  if(route.some(r=>r.id===id)){ route=route.filter(r=>r.id!==id); toast("Убрано из маршрута"); }
+  else{
+    if(route.length>=3){ toast("В маршруте уже три шага. Убери один, чтобы добавить новый"); return; }
+    route.push({id,note:"",question:""}); toast("Добавлено в маршрут");
+  }
+  store.set("nav_route",route); updateCount(); renderList();
+}
+function updateCount(){ $("#routeCount").textContent=route.length; }
+
+function downloadICS(x){
+  const d=x.date.replace(/-/g,"");
+  const remind=new Date(x.date); remind.setDate(remind.getDate()-3);
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//NauchNavigator//RU","BEGIN:VEVENT",
+    "UID:nav-"+x.id+"@navigator","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z",
+    "DTSTART;VALUE=DATE:"+d,"SUMMARY:Срок заявки: "+x.title,"DESCRIPTION:"+x.org+". "+x.desc,
+    "BEGIN:VALARM","TRIGGER:-P3D","ACTION:DISPLAY","DESCRIPTION:Через 3 дня срок заявки","END:VALARM",
+    "END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
+  a.download="napominanie-"+x.id+".ics"; a.click();
+  toast("Напоминание за 3 дня добавится в календарь");
+}
+
+/* ===== МАРШРУТ ===== */
+function renderRoute(){
+  const box=$("#routeList");
+  if(!route.length){ box.innerHTML=`<div class="empty">Маршрут пока пуст. В каталоге нажми «В маршрут» у интересной записи.</div>`; $("#saveRoute").style.display="none"; return; }
+  box.innerHTML=route.map((r,i)=>{
+    const x=DATA.find(d=>d.id===r.id); if(!x) return "";
+    return `<div class="card"><div class="step"><div class="num">${i+1}</div><div style="flex:1">
+      <span class="type">${TYPES[x.type]}</span><h3>${esc(x.title)}</h3>
+      <div class="meta">до ${fmtDate(x.date)} · ${esc(x.org)}</div>
+      <label>Что нужно подготовить</label><textarea data-note="${x.id}">${esc(r.note)}</textarea>
+      <label>Вопрос к наставнику</label><input class="f" data-question="${x.id}" value="${esc(r.question)}">
+      <button class="btn sec" data-del="${x.id}">Убрать из маршрута</button>
+    </div></div></div>`;
+  }).join("");
+  $("#saveRoute").style.display="inline-block";
+  box.querySelectorAll("[data-note]").forEach(el=>el.oninput=()=>{ route.find(r=>r.id==el.dataset.note).note=el.value; store.set("nav_route",route); });
+  box.querySelectorAll("[data-question]").forEach(el=>el.oninput=()=>{ route.find(r=>r.id==el.dataset.question).question=el.value; store.set("nav_route",route); });
+}
+$("#saveRoute").onclick=()=>{
+  const lines=["ЛИСТ МАРШРУТА: МОЙ ПЕРВЫЙ ШАГ В НАУКУ",""];
+  route.forEach((r,i)=>{ const x=DATA.find(d=>d.id===r.id);
+    lines.push(`${i+1}. ${x.title}`,`   Что это: ${TYPES[x.type]}, ${DIRS[x.dir]}`,`   Срок подачи: ${fmtDate(x.date)}`,
+      `   Что подготовить: ${r.note||"-"}`,`   Вопрос к наставнику: ${r.question||"-"}`,""); });
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));
+  a.download="list-marshruta.txt"; a.click();
+};
+
+/* ===== ПРЕДЛОЖИТЬ ===== */
+$("#nType").innerHTML=Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#nDir").innerHTML=Object.entries(DIRS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#nSend").onclick=()=>{
+  const title=$("#nTitle").value.trim(), org=$("#nOrg").value.trim();
+  if(!title||!org){ toast("Заполни название и организатора"); return; }
+  proposals.push({title,org,type:$("#nType").value,dir:$("#nDir").value,date:$("#nDate").value,desc:$("#nDesc").value.trim()});
+  store.set("nav_props",proposals);
+  ["#nTitle","#nOrg","#nDate","#nDesc"].forEach(s=>$(s).value="");
+  renderProposals(); toast("Спасибо! Запись отправлена на проверку");
+};
+function renderProposals(){
+  $("#myProposals").innerHTML=proposals.length?`<h3 style="color:var(--navy);margin:16px 2px 8px">Мои предложения</h3>`+
+    proposals.map(p=>`<div class="card"><span class="pending">На проверке у учителя</span><h3>${esc(p.title)}</h3>
+    <div class="meta">${esc(p.org)} · ${TYPES[p.type]} · ${DIRS[p.dir]}${p.date?" · до "+fmtDate(p.date):""}</div>${p.desc?`<p>${esc(p.desc)}</p>`:""}</div>`).join(""):"";
+}
+
+/* ===== ВИКТОРИНА ===== */
+function renderQuiz(){
+  let score=0, answered=0;
+  $("#quizBox").innerHTML=QUIZ.map((q,i)=>`<div class="q"><b>${i+1}. ${q.q}</b><div class="opts">${
+    q.a.map((a,j)=>`<button data-qi="${i}" data-aj="${j}">${a}</button>`).join("")}</div></div>`).join("")+
+    `<div id="qres" style="font-weight:bold;color:var(--navy)"></div><button class="btn sec" id="qAgain" style="margin-top:10px">Пройти ещё раз</button>`;
+  $("#quizBox").querySelectorAll("[data-qi]").forEach(b=>b.onclick=()=>{
+    const box=b.parentElement; if(box.dataset.done) return; box.dataset.done=1;
+    const q=QUIZ[b.dataset.qi], right=+b.dataset.aj===q.r;
+    b.classList.add(right?"right":"wrong"); box.children[q.r].classList.add("right");
+    answered++; if(right) score++;
+    if(answered===QUIZ.length) $("#qres").textContent=`Результат: ${score} из ${QUIZ.length}`;
+  });
+  $("#qAgain").onclick=renderQuiz;
+}
+
+/* ===== СТАРТ ===== */
+chips("#dirs",DIRS,"dir","Все направления");
+chips("#types",TYPES,"type","Все форматы");
+updateCount(); renderList(); renderProposals(); renderQuiz();
+</script>
+</body>
+</html>
